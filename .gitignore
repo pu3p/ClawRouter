@@ -1,7 +1,13 @@
 node_modules/
 dist/
-*.tsbuildinfo
+.env
+*.db
+logs/
 .DS_Store
 .playwright-mcp/
 docs/
 .worktrees/
+.vscode/
+.idea/
+.kiro/
+logs-sync/
