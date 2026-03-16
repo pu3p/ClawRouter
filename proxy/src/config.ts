@@ -42,13 +42,25 @@ export interface Config {
     dir: string;
     enabled: boolean;
   };
+  apiKeys: string[];
 }
 
 let config: Config | null = null;
 
+function loadDotEnv(): void {
+  const envPath = path.join(process.cwd(), '.env');
+  if (fs.existsSync(envPath)) {
+    for (const line of fs.readFileSync(envPath, 'utf8').split('\n')) {
+      const m = line.match(/^([^#=]+)=(.*)$/);
+      if (m && !process.env[m[1].trim()]) process.env[m[1].trim()] = m[2].trim();
+    }
+  }
+}
+
 export function loadConfig(): Config {
   if (config) return config;
   
+  loadDotEnv();
   const configPath = path.join(process.cwd(), 'config.yaml');
   const raw = fs.readFileSync(configPath, 'utf8');
   const parsed = yaml.load(raw) as Config;
@@ -142,6 +154,10 @@ function applyEnvOverrides(cfg: Config): void {
   // Logging
   if (process.env.CLAW_PROXY_LOG_DIR) cfg.logging.dir = expandTilde(process.env.CLAW_PROXY_LOG_DIR);
   if (process.env.CLAW_PROXY_LOG_ENABLED) cfg.logging.enabled = process.env.CLAW_PROXY_LOG_ENABLED === 'true';
+
+  // Auth
+  if (process.env.CLAW_PROXY_API_KEYS) cfg.apiKeys = process.env.CLAW_PROXY_API_KEYS.split(',').map(k => k.trim()).filter(Boolean);
+  if (!cfg.apiKeys) cfg.apiKeys = [];
 }
 
 function maskApiKey(key: string): string {

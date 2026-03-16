@@ -43,9 +43,8 @@ export class ProxyHandler {
     let selectedModel = model;
     let tier: Tier = 'MEDIUM';
     
-    if (model === 'auto' || model === 'eco' || model === 'premium') {
-      const profile = model;
-      const scoringResult = this.scorer.score(messages);
+    if (model === 'auto') {
+      const scoringResult = await this.scorer.scoreAsync(messages);
       const config = loadConfig();
       
       if (scoringResult.confidence < config.routing.confidenceThreshold) {
@@ -53,6 +52,9 @@ export class ProxyHandler {
       } else {
         tier = scoringResult.tier;
       }
+      
+      const domain = scoringResult.domain || 'other';
+      const profile = config.routing.profiles[domain] ? domain : 'other';
       
       const sessionId = req.headers['x-session-id'] as string | undefined;
       const sessionResult = this.sessions.getOrCreate(sessionId, messages, tier);
@@ -67,7 +69,7 @@ export class ProxyHandler {
       
       for (const tryModel of modelsToTry) {
         try {
-          const result = await this.executeRequest(tryModel, requestBody, stream, res, startTime, sessionResult.sessionId, tier);
+          const result = await this.executeRequest(tryModel, requestBody, stream, res, startTime, sessionResult.sessionId, tier, domain, model);
           return;
         } catch (err) {
           lastError = err as Error;
@@ -78,7 +80,7 @@ export class ProxyHandler {
       throw lastError || new Error('All models failed');
     } else {
       // Direct model passthrough
-      await this.executeRequest(selectedModel, requestBody, stream, res, startTime, 'direct', 'MEDIUM');
+      await this.executeRequest(selectedModel, requestBody, stream, res, startTime, 'direct', 'MEDIUM', 'unknown', model);
     }
   }
   
@@ -89,7 +91,9 @@ export class ProxyHandler {
     res: ServerResponse,
     startTime: number,
     sessionId: string,
-    tier: Tier
+    tier: Tier,
+    domain: string,
+    requestedModel: string = ''
   ): Promise<void> {
     // Check response cache
     const cached = this.cache.getCachedResponse(model, requestBody.messages);
@@ -121,7 +125,9 @@ export class ProxyHandler {
           timestamp: new Date().toISOString(),
           session_id: sessionId,
           tier,
+          domain,
           model,
+          requested_model: requestedModel,
           input_tokens: this.estimateTokens(compressed),
           output_tokens: 0,
           latency_ms: latency,
@@ -148,7 +154,9 @@ export class ProxyHandler {
         timestamp: new Date().toISOString(),
         session_id: sessionId,
         tier,
+        domain,
         model,
+        requested_model: requestedModel,
         input_tokens: inputTokens,
         output_tokens: outputTokens,
         latency_ms: latency,
@@ -201,10 +209,11 @@ export class ProxyHandler {
   }
   
   async handleStats(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url || '/', `http://${req.headers.host}`);
+    const days = parseInt(url.searchParams.get('days') || '7', 10);
+    const stats = this.logger.getStats(days);
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({
-      message: 'Stats endpoint - implementation requires log parsing'
-    }));
+    res.end(JSON.stringify(stats, null, 2));
   }
   
   async handlePassthrough(req: IncomingMessage, res: ServerResponse, endpoint: string): Promise<void> {
