@@ -1,9 +1,9 @@
-router.local {
+router.lan {
 	reverse_proxy localhost:8402
 	tls internal
 }
 
-dashboard.local {
+dashboard.lan {
 	reverse_proxy localhost:8082
 	tls internal
 }

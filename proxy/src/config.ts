@@ -13,8 +13,12 @@ export interface Config {
     ollama: {
       baseUrl: string;
       enabled: boolean;
+      allowCloudRouting: boolean;
+      chatFallbacks: string[];
+      embedFallbacks: string[];
     };
   };
+  defaultEmbedModel: string;
   routing: {
     defaultTier: string;
     confidenceThreshold: number;
@@ -74,6 +78,12 @@ export function loadConfig(): Config {
   // Apply environment variable overrides
   applyEnvOverrides(parsed);
   
+  // Ensure ollama defaults
+  if (!parsed.upstream.ollama.chatFallbacks) parsed.upstream.ollama.chatFallbacks = [];
+  if (!parsed.upstream.ollama.embedFallbacks) parsed.upstream.ollama.embedFallbacks = [];
+  if (parsed.upstream.ollama.allowCloudRouting === undefined) parsed.upstream.ollama.allowCloudRouting = false;
+  if (!parsed.defaultEmbedModel) parsed.defaultEmbedModel = 'qwen3-embedding:4b';
+  
   config = parsed;
   return config;
 }
@@ -120,6 +130,10 @@ function applyEnvOverrides(cfg: Config): void {
   if (process.env.OPENROUTER_BASE_URL) cfg.upstream.openrouter.baseUrl = process.env.OPENROUTER_BASE_URL;
   if (process.env.OLLAMA_BASE_URL) cfg.upstream.ollama.baseUrl = process.env.OLLAMA_BASE_URL;
   if (process.env.OLLAMA_ENABLED) cfg.upstream.ollama.enabled = process.env.OLLAMA_ENABLED === 'true';
+  if (process.env.OLLAMA_ALLOW_CLOUD_ROUTING) cfg.upstream.ollama.allowCloudRouting = process.env.OLLAMA_ALLOW_CLOUD_ROUTING === 'true';
+  if (process.env.OLLAMA_CHAT_FALLBACKS) cfg.upstream.ollama.chatFallbacks = process.env.OLLAMA_CHAT_FALLBACKS.split(',').map(s => s.trim()).filter(Boolean);
+  if (process.env.OLLAMA_EMBED_FALLBACKS) cfg.upstream.ollama.embedFallbacks = process.env.OLLAMA_EMBED_FALLBACKS.split(',').map(s => s.trim()).filter(Boolean);
+  if (process.env.CLAWROUTER_DEFAULT_EMBED_MODEL) cfg.defaultEmbedModel = process.env.CLAWROUTER_DEFAULT_EMBED_MODEL;
   
   // Routing
   if (process.env.CLAW_PROXY_DEFAULT_TIER) cfg.routing.defaultTier = process.env.CLAW_PROXY_DEFAULT_TIER;

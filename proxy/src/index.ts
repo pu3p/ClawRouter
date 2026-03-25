@@ -36,6 +36,13 @@ const server = http.createServer(async (req, res) => {
           'POST /v1/audio/transcriptions',
           'POST /v1/images/generations',
           'GET /v1/models',
+          'POST /api/generate',
+          'POST /api/chat',
+          'POST /api/embed',
+          'POST /api/embeddings',
+          'GET /api/tags',
+          'GET /api/ps',
+          'GET /api/version',
           'GET /health',
           'GET /stats'
         ]
@@ -45,7 +52,7 @@ const server = http.createServer(async (req, res) => {
     } else if (req.method === 'POST' && url === '/v1/completions') {
       await proxy.handlePassthrough(req, res, '/completions');
     } else if (req.method === 'POST' && url === '/v1/embeddings') {
-      await proxy.handlePassthrough(req, res, '/embeddings');
+      await proxy.handleV1Embeddings(req, res);
     } else if (req.method === 'POST' && url === '/v1/responses') {
       await proxy.handlePassthrough(req, res, '/responses');
     } else if (req.method === 'POST' && url === '/v1/audio/speech') {
@@ -60,6 +67,15 @@ const server = http.createServer(async (req, res) => {
       await proxy.handleHealth(req, res);
     } else if (req.method === 'GET' && url.startsWith('/stats')) {
       await proxy.handleStats(req, res);
+    // ── Ollama native API ──
+    } else if (req.method === 'POST' && (url === '/api/generate' || url === '/api/chat')) {
+      await proxy.handleOllamaInference(req, res, url);
+    } else if (req.method === 'POST' && url === '/api/embed') {
+      await proxy.handleApiEmbed(req, res);
+    } else if (req.method === 'POST' && url === '/api/embeddings') {
+      await proxy.handleApiEmbeddings(req, res);
+    } else if (url.startsWith('/api/')) {
+      await proxy.handleOllamaAdmin(req, res);
     } else if (req.method === 'GET' && url === '/shadow') {
       const db = new ShadowDB();
       const summary = db.getSummary();

@@ -9,6 +9,8 @@ import { Upstream } from './upstream';
 import { Logger } from './logger';
 import { loadConfig } from './config';
 import { Tier } from './router/config';
+import { handleV1Embeddings, handleApiEmbed, handleApiEmbeddings } from './embed-router';
+import { proxyOllamaInference, proxyOllamaAdmin, buildOllamaModelList } from './ollama-proxy';
 
 export class ProxyHandler {
   private scorer = new Scorer();
@@ -194,6 +196,10 @@ export class ProxyHandler {
     models.push({ id: 'auto', object: 'model', created: Date.now(), owned_by: 'claw-proxy' });
     models.push({ id: 'eco', object: 'model', created: Date.now(), owned_by: 'claw-proxy' });
     models.push({ id: 'premium', object: 'model', created: Date.now(), owned_by: 'claw-proxy' });
+
+    // Merge Ollama local models
+    const ollamaModels = await buildOllamaModelList();
+    models.push(...ollamaModels);
     
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ object: 'list', data: models }));
@@ -245,5 +251,27 @@ export class ProxyHandler {
       proxyReq.on('error', reject);
       req.pipe(proxyReq);
     });
+  }
+
+  // ── Ollama / Embed routes ──────────────────────────────────────────
+
+  async handleV1Embeddings(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    return handleV1Embeddings(req, res);
+  }
+
+  async handleApiEmbed(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    return handleApiEmbed(req, res);
+  }
+
+  async handleApiEmbeddings(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    return handleApiEmbeddings(req, res);
+  }
+
+  async handleOllamaInference(req: IncomingMessage, res: ServerResponse, endpoint: string): Promise<void> {
+    return proxyOllamaInference(req, res, endpoint);
+  }
+
+  async handleOllamaAdmin(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    return proxyOllamaAdmin(req, res);
   }
 }
